@@ -1,1018 +1,1058 @@
-
 <!DOCTYPE html>
 <html lang="th">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Lucky Wheel | ระบบหมุนวงล้อจับฉลาก</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lucky Wheel - State Mirroring</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0b1120;
+      --bg-card: rgba(30, 41, 59, 0.72);
+      --border-glass: rgba(148, 163, 184, 0.18);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.45);
+      --primary: #3b82f6;
+      --danger: #ef4444;
+      --success: #10b981;
+      --spin-duration: 5.5s;
+    }
 
-<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-<style>
-:root {
-  --bg: #080e20;
-  --panel: #111b35;
-  --primary: #7657ff;
-  --secondary: #00d4ff;
-  --text: #ffffff;
-  --muted: #9baaca;
-  --gold: #ffd45c;
-}
+    body {
+      font-family: 'Prompt', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(59, 130, 246, 0.18), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(245, 158, 11, 0.16), transparent 45%),
+        var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
 
-* {
-  box-sizing: border-box;
-}
+    /* Banner แจ้งเตือนเมื่อยังไม่ตั้งค่า GAS_URL */
+    #configBanner {
+      display: none;
+      background: #b91c1c;
+      color: #fff;
+      text-align: center;
+      padding: 10px 16px;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
 
-body {
-  margin: 0;
-  min-height: 100vh;
-  font-family: 'Kanit', sans-serif;
-  background:
-    radial-gradient(circle at 50% 10%, #25376b 0%, transparent 45%),
-    var(--bg);
-  color: var(--text);
-}
+    /* Layout หลัก (โหมดควบคุม) */
+    .app-container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 28px;
+      align-items: start;
+    }
 
-button, textarea {
-  font-family: inherit;
-}
+    .header-bar {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-glass);
+    }
 
-.app {
-  max-width: 1250px;
-  margin: auto;
-  padding: 22px;
-}
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
 
-.header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 25px;
-}
+    .brand h1 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
 
-.brand {
-  font-size: 25px;
-  font-weight: 700;
-}
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
 
-.brand span {
-  color: var(--gold);
-}
+    .pulse-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: pulse 1.8s infinite;
+    }
 
-.subtitle {
-  color: var(--muted);
-  font-size: 13px;
-}
+    .pulse-dot.offline {
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+      animation: none;
+    }
 
-.status {
-  color: #65f5b3;
-  font-size: 12px;
-}
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
 
-.main {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
-  gap: 22px;
-  align-items: start;
-}
+    /* โซนวงล้อ */
+    .wheel-stage {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 10px;
+      position: relative;
+    }
 
-.wheel-panel,
-.control-panel {
-  background: rgba(17, 27, 53, .92);
-  border: 1px solid rgba(255,255,255,.09);
-  border-radius: 24px;
-  padding: 22px;
-  box-shadow: 0 15px 50px #0004;
-}
+    .wheel-wrapper {
+      position: relative;
+      width: min(86vw, 480px);
+      height: min(86vw, 480px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-.wheel-area {
-  width: min(100%, 660px);
-  aspect-ratio: 1;
-  margin: 15px auto;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+    /* กรอบไฟเรืองแสงรอบวงล้อ */
+    .wheel-ring {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      padding: 10px;
+      background: linear-gradient(145deg, #334155, #0f172a);
+      box-shadow:
+        0 0 0 4px rgba(245, 158, 11, 0.35),
+        0 20px 60px rgba(0, 0, 0, 0.65),
+        0 0 50px rgba(59, 130, 246, 0.18);
+    }
 
-.wheel-rotator {
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  border: 9px solid #e8c66b;
-  box-shadow:
-    0 0 0 7px #392e6d,
-    0 0 40px #8d6cff66,
-    inset 0 0 25px #0008;
-  overflow: hidden;
-  transform: rotate(0deg);
-  will-change: transform;
-}
+    #wheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      display: block;
+      will-change: transform;
+    }
 
-#wheel {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
+    /* เข็มชี้ด้านบน (12 นาฬิกา) */
+    .pointer {
+      position: absolute;
+      top: -16px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      width: 0;
+      height: 0;
+      border-left: 20px solid transparent;
+      border-right: 20px solid transparent;
+      border-top: 42px solid var(--accent);
+      filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.65));
+    }
 
-.pointer {
-  position: absolute;
-  z-index: 5;
-  top: -13px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 23px solid transparent;
-  border-right: 23px solid transparent;
-  border-top: 55px solid var(--gold);
-  filter: drop-shadow(0 5px 5px #0009);
-}
+    .pointer::after {
+      content: '';
+      position: absolute;
+      top: -46px;
+      left: -10px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: #fef3c7;
+      border: 3px solid var(--accent);
+    }
 
-.wheel-center {
-  position: absolute;
-  width: 74px;
-  height: 74px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, #ffe98a, #d59c27);
-  border: 7px solid #fff;
-  display: grid;
-  place-items: center;
-  color: #3b2355;
-  font-size: 23px;
-  font-weight: 700;
-  z-index: 3;
-  box-shadow: 0 4px 20px #0008;
-}
+    /* ปุ่มตรงกลางวงล้อ */
+    .center-hub {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1);
+      border: 5px solid #0f172a;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.78rem;
+      color: #0f172a;
+      pointer-events: none;
+    }
 
-.spin-button {
-  width: 100%;
-  border: none;
-  border-radius: 15px;
-  padding: 16px;
-  font-size: 23px;
-  font-weight: 700;
-  color: white;
-  cursor: pointer;
-  background: linear-gradient(120deg, #7657ff, #d64dff);
-  box-shadow: 0 7px 25px #7657ff55;
-  transition: .2s;
-}
+    /* แผงควบคุม (Controller Panel) */
+    .control-panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-glass);
+      border-radius: 20px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+    }
 
-.spin-button:hover {
-  filter: brightness(1.15);
-  transform: translateY(-2px);
-}
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
 
-.spin-button:disabled {
-  opacity: .45;
-  cursor: not-allowed;
-  transform: none;
-}
+    .stat-box {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 12px 14px;
+      text-align: center;
+    }
 
-.control-panel h3 {
-  margin: 0 0 15px;
-  font-size: 18px;
-}
+    .stat-value {
+      font-size: 1.65rem;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+    }
 
-textarea {
-  width: 100%;
-  min-height: 150px;
-  resize: vertical;
-  border: 1px solid #36466b;
-  border-radius: 12px;
-  padding: 13px;
-  background: #0b142b;
-  color: white;
-  font-size: 14px;
-  outline: none;
-}
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
 
-textarea:focus {
-  border-color: var(--secondary);
-}
+    .btn {
+      width: 100%;
+      padding: 13px 18px;
+      border: none;
+      border-radius: 14px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease, box-shadow 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
 
-.btn {
-  width: 100%;
-  padding: 12px;
-  margin-top: 10px;
-  border: none;
-  border-radius: 10px;
-  font-size: 15px;
-  font-weight: 500;
-  cursor: pointer;
-  color: white;
-  background: #33446d;
-}
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
 
-.btn.add {
-  background: linear-gradient(120deg, #0bbf9b, #00a7d5);
-}
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
 
-.btn.projector {
-  background: linear-gradient(120deg, #d58a27, #e7ae36);
-  color: #241600;
-}
+    .btn-spin {
+      background: linear-gradient(135deg, #f59e0b, #ea580c);
+      color: #fff;
+      font-size: 1.2rem;
+      padding: 16px;
+      box-shadow: 0 10px 28px var(--accent-glow);
+    }
 
-.btn.reset {
-  background: #a63350;
-}
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
 
-.info {
-  margin-top: 20px;
-  padding: 14px;
-  background: #0b142b;
-  border-radius: 12px;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 2;
-}
+    .btn-secondary {
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text-main);
+      border: 1px solid var(--border-glass);
+    }
 
-.info strong {
-  color: white;
-}
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
 
-.footer {
-  text-align: center;
-  color: var(--muted);
-  font-size: 12px;
-  padding: 25px;
-}
+    .btn-success {
+      background: var(--success);
+      color: #fff;
+    }
 
-/* Winner modal */
-.modal {
-  display: none;
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  background: rgba(3, 6, 20, .93);
-  backdrop-filter: blur(12px);
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
 
-.modal.show {
-  display: flex;
-}
+    .form-group label {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
 
-.modal-content {
-  width: min(600px, 100%);
-  text-align: center;
-  padding: 45px 25px;
-  border-radius: 28px;
-  background: linear-gradient(145deg, #25366b, #171333);
-  border: 2px solid var(--gold);
-  box-shadow: 0 0 70px #9c63ff55;
-  animation: pop .5s ease;
-}
+    textarea {
+      width: 100%;
+      min-height: 92px;
+      resize: vertical;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      padding: 12px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.92rem;
+      margin-bottom: 10px;
+    }
 
-@keyframes pop {
-  from { transform: scale(.65); opacity: 0; }
-  to { transform: scale(1); opacity: 1; }
-}
+    textarea:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
 
-.trophy {
-  font-size: 75px;
-}
+    .name-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      max-height: 135px;
+      overflow-y: auto;
+      padding: 10px;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 12px;
+      border: 1px solid var(--border-glass);
+    }
 
-.winner-title {
-  font-size: clamp(26px, 5vw, 40px);
-  color: var(--gold);
-  font-weight: 700;
-}
+    .chip {
+      font-size: 0.8rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18);
+      color: #bfdbfe;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+    }
 
-.winner-name {
-  font-size: clamp(30px, 7vw, 65px);
-  font-weight: 700;
-  overflow-wrap: anywhere;
-  margin: 20px 0;
-  color: white;
-  text-shadow: 0 0 25px #ffd45c88;
-}
+    /* ========== โหมดโปรเจคเตอร์ (?mode=projector) ========== */
+    body.projector-mode {
+      overflow: hidden;
+    }
 
-.modal-content .btn {
-  max-width: 220px;
-  background: linear-gradient(120deg, #7657ff, #d64dff);
-}
+    body.projector-mode .header-bar,
+    body.projector-mode .control-panel {
+      display: none !important;
+    }
 
-.projector-mode .app {
-  max-width: 100%;
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 12px;
-}
+    body.projector-mode .app-container {
+      max-width: 100%;
+      height: 100vh;
+      padding: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
 
-.projector-mode .header {
-  justify-content: center;
-  margin-bottom: 0;
-}
+    body.projector-mode .wheel-stage {
+      width: 100%;
+      height: 100%;
+      padding: 24px;
+    }
 
-.projector-mode .brand {
-  font-size: clamp(25px, 4vw, 50px);
-}
+    body.projector-mode .wheel-wrapper {
+      width: min(86vh, 86vw);
+      height: min(86vh, 86vw);
+    }
 
-.projector-mode .subtitle,
-.projector-mode .control-panel,
-.projector-mode .spin-button,
-.projector-mode .footer {
-  display: none !important;
-}
+    body.projector-mode .pointer {
+      top: -22px;
+      border-left-width: 28px;
+      border-right-width: 28px;
+      border-top-width: 56px;
+    }
 
-.projector-mode .main {
-  display: block;
-}
+    body.projector-mode .center-hub {
+      width: 92px;
+      height: 92px;
+      font-size: 1rem;
+    }
 
-.projector-mode .wheel-panel {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0;
-}
+    .projector-badge {
+      display: none;
+    }
 
-.projector-mode .wheel-area {
-  width: min(82vh, 78vw, 900px);
-  margin: 15px auto;
-}
+    body.projector-mode .projector-badge {
+      display: inline-flex;
+      position: fixed;
+      bottom: 18px;
+      right: 22px;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-glass);
+      padding: 8px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      z-index: 30;
+    }
 
-.projector-mode .wheel-center {
-  width: 95px;
-  height: 95px;
-  font-size: 30px;
-}
+    /* ========== Modal ประกาศผู้ชนะ ========== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
 
-.projector-mode .status {
-  display: none;
-}
+    .modal-backdrop.show {
+      display: flex;
+      animation: fadeIn 0.25s ease;
+    }
 
-@media(max-width: 850px) {
-  .main {
-    grid-template-columns: 1fr;
-  }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
 
-  .wheel-area {
-    width: min(100%, 520px);
-  }
+    .modal-card {
+      width: min(92vw, 520px);
+      background: linear-gradient(160deg, #1e293b, #0f172a);
+      border: 2px solid rgba(245, 158, 11, 0.55);
+      border-radius: 26px;
+      padding: 36px 28px;
+      text-align: center;
+      box-shadow: 0 25px 70px rgba(0, 0, 0, 0.75), 0 0 60px rgba(245, 158, 11, 0.25);
+      animation: popUp 0.35s cubic-bezier(0.18, 0.89, 0.32, 1.28);
+      position: relative;
+      z-index: 102;
+    }
 
-  .app {
-    padding: 12px;
-  }
+    body.projector-mode .modal-card {
+      width: min(85vw, 760px);
+      padding: 56px 42px;
+    }
 
-  .wheel-panel,
-  .control-panel {
-    padding: 15px;
-  }
-}
+    @keyframes popUp {
+      from { transform: scale(0.75); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
 
-@media(max-width: 480px) {
-  .brand {
-    font-size: 19px;
-  }
+    .modal-trophy {
+      font-size: 4rem;
+      margin-bottom: 10px;
+    }
 
-  .wheel-area {
-    width: 100%;
-  }
+    .modal-subtitle {
+      font-size: 1.05rem;
+      color: var(--accent);
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
 
-  .wheel-center {
-    width: 55px;
-    height: 55px;
-    font-size: 18px;
-  }
+    .modal-winner-name {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      margin: 14px 0 26px;
+      background: linear-gradient(135deg, #fef08a, #f59e0b);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      word-break: break-word;
+    }
 
-  .pointer {
-    border-left-width: 17px;
-    border-right-width: 17px;
-    border-top-width: 42px;
-  }
-}
-</style>
+    body.projector-mode .modal-winner-name {
+      font-size: clamp(3rem, 7vw, 5.2rem);
+      margin-bottom: 8px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    body.projector-mode .modal-actions {
+      display: none;
+    }
+
+    /* Confetti Canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 101;
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(90px);
+      background: #1e293b;
+      color: #fff;
+      border: 1px solid var(--border-glass);
+      padding: 12px 22px;
+      border-radius: 999px;
+      font-size: 0.9rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      transition: transform 0.25s ease;
+      z-index: 200;
+    }
+
+    #toast.show {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Responsive มือถือ */
+    @media (max-width: 860px) {
+      .app-container {
+        grid-template-columns: 1fr;
+      }
+      .modal-actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
 </head>
-
 <body>
+  <div id="configBanner">
+    ⚠️ กรุณาแก้ไขค่า <code>GAS_URL</code> ในไฟล์ index.html ให้เป็น Web App URL ของคุณก่อนใช้งาน
+  </div>
 
-<div class="app" id="app">
-
-  <header class="header">
-    <div>
-      <div class="brand">🎡 LUCKY <span>WHEEL</span></div>
-      <div class="subtitle">ระบบหมุนวงล้อจับฉลากแบบเรียลไทม์</div>
-    </div>
-    <div class="status" id="connectionStatus">
-      ● Connecting...
-    </div>
-  </header>
-
-  <main class="main">
-
-    <section class="wheel-panel">
-
-      <div class="wheel-area">
-
-        <div class="pointer"></div>
-
-        <div class="wheel-rotator" id="wheelRotator">
-          <canvas id="wheel" width="1000" height="1000"></canvas>
-        </div>
-
-        <div class="wheel-center">GO</div>
-
+  <div class="app-container">
+    <header class="header-bar">
+      <div class="brand">
+        <span style="font-size: 1.7rem;">🎡</span>
+        <h1>วงล้อจับฉลาก State Mirroring</h1>
       </div>
+      <div class="status-pill">
+        <span id="statusDot" class="pulse-dot"></span>
+        <span id="statusText">กำลังเชื่อมต่อ...</span>
+      </div>
+    </header>
 
-      <button class="spin-button" id="spinButton"
-        onclick="requestSpin()">
-        🎯 หมุนวงล้อ
-      </button>
-
-    </section>
+    <main class="wheel-stage">
+      <div class="wheel-wrapper">
+        <div class="pointer"></div>
+        <div class="wheel-ring">
+          <canvas id="wheelCanvas"></canvas>
+        </div>
+        <div class="center-hub">LUCKY</div>
+      </div>
+    </main>
 
     <aside class="control-panel">
-
-      <h3>⚙️ จัดการวงล้อ</h3>
-
-      <label>เพิ่มรายชื่อ (1 บรรทัดต่อ 1 คน)</label>
-
-      <textarea id="namesInput"
-        placeholder="สมชาย&#10;สมหญิง&#10;วิชัย&#10;สุดา"></textarea>
-
-      <button class="btn add" onclick="addNames()">
-        ＋ เพิ่มรายชื่อ
-      </button>
-
-      <button class="btn projector" onclick="copyProjectorLink()">
-        📺 คัดลอกลิงก์โปรเจคเตอร์
-      </button>
-
-      <button class="btn reset" onclick="resetAll()">
-        ↻ รีเซ็ตข้อมูลทั้งหมด
-      </button>
-
-      <div class="info">
-        <div>👥 รายชื่อคงเหลือ:
-          <strong id="remainingCount">0</strong> คน
+      <div class="stats-row">
+        <div class="stat-box">
+          <div id="availableCount" class="stat-value">0</div>
+          <div class="stat-label">รายชื่อคงเหลือ</div>
         </div>
-        <div>🏆 ผู้ชนะล่าสุด:
-          <strong id="lastWinner">-</strong>
-        </div>
-        <div>🔄 สถานะ:
-          <strong id="syncStatus">กำลังซิงก์</strong>
+        <div class="stat-box">
+          <div id="wonCount" class="stat-value" style="color: var(--success);">0</div>
+          <div class="stat-label">ได้รับรางวัลแล้ว</div>
         </div>
       </div>
 
+      <button id="btnSpin" class="btn btn-spin">🎯 หมุนวงล้อเลย!</button>
+
+      <div class="btn-row">
+        <button id="btnCopyProjector" class="btn btn-secondary">📺 คัดลอกลิงก์โปรเจคเตอร์</button>
+        <button id="btnReset" class="btn btn-danger">🔄 รีเซ็ตทั้งหมด</button>
+      </div>
+
+      <div class="form-group">
+        <label for="namesInput">เพิ่มรายชื่อใหม่ (1 บรรทัดต่อ 1 ชื่อ หรือคั่นด้วยจุลภาค)</label>
+        <textarea id="namesInput" placeholder="เช่น&#10;คุณเอ&#10;คุณบี&#10;คุณซี"></textarea>
+        <button id="btnAddNames" class="btn btn-primary">➕ เพิ่มรายชื่อลงตาราง</button>
+      </div>
+
+      <div>
+        <div style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 6px;">
+          รายชื่อบนวงล้อปัจจุบัน:
+        </div>
+        <div id="nameChips" class="name-chips"></div>
+      </div>
     </aside>
-
-  </main>
-
-  <footer class="footer">
-    LUCKY WHEEL SYSTEM | Google Apps Script + Google Sheets
-  </footer>
-
-</div>
-
-<!-- Winner Modal -->
-<div class="modal" id="winnerModal">
-  <div class="modal-content">
-
-    <div class="trophy">🏆</div>
-
-    <div class="winner-title">
-      CONGRATULATIONS!
-    </div>
-
-    <div style="color:#c5cbe0">
-      ผู้โชคดีได้รับรางวัล ได้แก่
-    </div>
-
-    <div class="winner-name" id="winnerName">
-      -
-    </div>
-
-    <div style="color:#ffd45c;font-size:20px">
-      🎉 ยินดีด้วยครับ! 🎉
-    </div>
-
-    <button class="btn" id="closeModalButton"
-      onclick="closeWinnerModal()">
-      ตกลง
-    </button>
-
   </div>
-</div>
 
-<script>
+  <div class="projector-badge">
+    <span id="projDot" class="pulse-dot"></span>
+    <span>Projector Mirror • เหลือ <strong id="projCount">0</strong> รายชื่อ</span>
+  </div>
 
-// ===========================================
-// CONFIGURATION
-// ===========================================
+  <!-- Modal ประกาศผู้ชนะ -->
+  <div id="winnerModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-trophy">🏆</div>
+      <div class="modal-subtitle">ขอแสดงความยินดีกับผู้โชคดี</div>
+      <div id="modalWinnerName" class="modal-winner-name">-</div>
+      <div class="modal-actions">
+        <button id="btnCloseRemove" class="btn btn-success">✅ ตัดชื่อออก & ปิด</button>
+        <button id="btnCloseKeep" class="btn btn-secondary">เก็บชื่อไว้ & ปิด</button>
+      </div>
+    </div>
+  </div>
 
-const GAS_URL = "https://script.google.com/macros/s/AKfycbzeeeYlgOuGcLqipUhdV0IU5oZdy6H7jFURxdKir_8d-2uMhOpGhga0_maiXRVVqwmlzA/exec";
+  <canvas id="confettiCanvas"></canvas>
+  <div id="toast"></div>
 
-const POLLING_INTERVAL = 1500;
-const SPIN_DURATION = 6500;
+  <script>
+    // =========================================================
+    // จุดตั้งค่า URL ของ Google Apps Script Web App
+    // =========================================================
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbwrTaiRRaWYXUBPnAZufO2j9BsnhPjrqI7SR_QCVDZzI_ksG3udK9FVNkdiSoTBqDvEMA/exec";
 
-const COLORS = [
-  '#ff595e',
-  '#ffca3a',
-  '#8ac926',
-  '#1982c4',
-  '#6a4c93',
-  '#f15bb5',
-  '#00bbf9',
-  '#00f5d4',
-  '#ff924c',
-  '#b388eb',
-  '#e63946',
-  '#43aa8b'
-];
+    const POLL_INTERVAL_MS = 1500;
+    const SPIN_DURATION_MS = 5500;
 
-const params = new URLSearchParams(location.search);
-const PROJECTOR_MODE = params.get('mode') === 'projector';
-
-if (PROJECTOR_MODE) {
-  document.body.classList.add('projector-mode');
-  document.getElementById('app').classList.add('projector-mode');
-}
-
-// ===========================================
-// GLOBAL STATE
-// ===========================================
-
-let availableNames = [];
-let wheelNames = [];
-
-let currentSpinId = null;
-let currentAngle = 0;
-
-let isAnimating = false;
-let spinTimer = null;
-let polling = false;
-let modalShownForSpin = null;
-
-const canvas = document.getElementById('wheel');
-const ctx = canvas.getContext('2d');
-
-const rotator = document.getElementById('wheelRotator');
-
-// ===========================================
-// API
-// ===========================================
-
-async function apiGet() {
-
-  const response = await fetch(
-    GAS_URL + '?t=' + Date.now(),
-    { method: 'GET', cache: 'no-store' }
-  );
-
-  if (!response.ok) {
-    throw new Error('API GET failed');
-  }
-
-  const data = await response.json();
-
-  if (!data.success) {
-    throw new Error(data.message || 'API Error');
-  }
-
-  return data;
-}
-
-async function apiPost(action, extra = {}) {
-
-  const response = await fetch(GAS_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8'
-    },
-    body: JSON.stringify({
-      action: action,
-      ...extra
-    })
-  });
-
-  if (!response.ok) {
-    throw new Error('API POST failed');
-  }
-
-  const data = await response.json();
-
-  if (!data.success) {
-    throw new Error(data.message || 'API Error');
-  }
-
-  return data.data;
-}
-
-// ===========================================
-// DRAW WHEEL
-// ===========================================
-
-function drawWheel(names) {
-
-  ctx.clearRect(0, 0, 1000, 1000);
-
-  if (!names || names.length === 0) {
-
-    ctx.fillStyle = '#26345b';
-    ctx.beginPath();
-    ctx.arc(500, 500, 490, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 38px Kanit';
-    ctx.textAlign = 'center';
-    ctx.fillText('เพิ่มรายชื่อเพื่อเริ่มต้น', 500, 510);
-
-    return;
-  }
-
-  const count = names.length;
-  const step = (Math.PI * 2) / count;
-
-  names.forEach((name, i) => {
-
-    const start = -Math.PI / 2 + i * step;
-    const end = start + step;
-
-    ctx.beginPath();
-    ctx.moveTo(500, 500);
-    ctx.arc(500, 500, 485, start, end);
-    ctx.closePath();
-
-    ctx.fillStyle = COLORS[i % COLORS.length];
-    ctx.fill();
-
-    ctx.strokeStyle = '#ffffff';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    ctx.save();
-
-    ctx.translate(500, 500);
-    ctx.rotate(start + step / 2);
-
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#ffffff';
-
-    const fontSize = count > 35 ? 17 :
-                     count > 20 ? 21 :
-                     count > 12 ? 25 : 31;
-
-    ctx.font = `600 ${fontSize}px Kanit`;
-
-    let label = String(name);
-
-    if (label.length > 22) {
-      label = label.substring(0, 20) + '…';
+    // ตรวจสอบโหมดการทำงานจาก URL Parameter (?mode=projector)
+    const urlParams = new URLSearchParams(window.location.search);
+    const isProjector = urlParams.get('mode') === 'projector';
+    if (isProjector) {
+      document.body.classList.add('projector-mode');
     }
 
-    ctx.shadowColor = '#000000';
-    ctx.shadowBlur = 4;
+    // ตัวแปร State ฝั่ง Client
+    let participants = [];
+    let lastSpinId = null;
+    let isInitialized = false;
+    let isSpinning = false;
+    let currentRenderedAngle = 0;
+    let spinTimeoutId = null;
+    let confettiAnimId = null;
 
-    ctx.fillText(label, 430, 0);
+    // ชุดสีสำหรับช่องวงล้อ
+    const SLICE_COLORS = [
+      '#2563eb', '#7c3aed', '#db2777', '#ea580c',
+      '#d97706', '#059669', '#0891b2', '#4f46e5',
+      '#be123c', '#0d9488'
+    ];
 
-    ctx.restore();
+    // DOM Elements
+    const wheelCanvas = document.getElementById('wheelCanvas');
+    const ctx = wheelCanvas.getContext('2d');
+    const statusDot = document.getElementById('statusDot');
+    const projDot = document.getElementById('projDot');
+    const statusText = document.getElementById('statusText');
+    const availableCountEl = document.getElementById('availableCount');
+    const wonCountEl = document.getElementById('wonCount');
+    const projCountEl = document.getElementById('projCount');
+    const nameChipsEl = document.getElementById('nameChips');
+    const btnSpin = document.getElementById('btnSpin');
+    const btnAddNames = document.getElementById('btnAddNames');
+    const btnReset = document.getElementById('btnReset');
+    const btnCopyProjector = document.getElementById('btnCopyProjector');
+    const namesInput = document.getElementById('namesInput');
+    const winnerModal = document.getElementById('winnerModal');
+    const modalWinnerName = document.getElementById('modalWinnerName');
+    const btnCloseRemove = document.getElementById('btnCloseRemove');
+    const btnCloseKeep = document.getElementById('btnCloseKeep');
+    const toastEl = document.getElementById('toast');
 
-  });
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      setTimeout(() => toastEl.classList.remove('show'), 2600);
+    }
 
-}
+    function setConnectionStatus(online, text) {
+      statusDot.classList.toggle('offline', !online);
+      projDot.classList.toggle('offline', !online);
+      statusText.textContent = text;
+    }
 
-// ===========================================
-// POLLING / STATE MIRRORING
-// ===========================================
+    // วาดวงล้อแบบ HiDPI ให้คมชัดทั้งมือถือและจอโปรเจคเตอร์ 4K
+    function drawWheel(names) {
+      const rect = wheelCanvas.getBoundingClientRect();
+      const size = Math.max(rect.width, 300);
+      const dpr = window.devicePixelRatio || 1;
 
+      wheelCanvas.width = Math.round(size * dpr);
+      wheelCanvas.height = Math.round(size * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-async function pollState() {
+      const cx = size / 2;
+      const cy = size / 2;
+      const radius = size / 2 - 2;
 
-  if (polling) return;
+      ctx.clearRect(0, 0, size, size);
 
-  polling = true;
-
-  try {
-
-    const data = await apiGet();
-    const state = data.state;
-
-    document.getElementById('connectionStatus').textContent =
-      '● Connected';
-
-    document.getElementById('syncStatus').textContent =
-      'เชื่อมต่อแล้ว';
-
-    availableNames = data.availableNames || [];
-
-    document.getElementById('remainingCount').textContent =
-      availableNames.length;
-
-    // ตรวจสอบว่าเป็นการเชื่อมต่อครั้งแรกหรือไม่
-    const isFirstSync = currentSpinId === null;
-
-    // ตรวจพบการหมุนครั้งใหม่
-    if (state.spinId !== currentSpinId) {
-
-      const previousSpinId = currentSpinId;
-
-      currentSpinId = state.spinId;
-
-      if (spinTimer) {
-        clearTimeout(spinTimer);
-        spinTimer = null;
+      if (!names || names.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e293b';
+        ctx.fill();
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = `600 ${Math.round(size * 0.045)}px Prompt, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ยังไม่มีรายชื่อคงเหลือ', cx, cy);
+        return;
       }
 
-      wheelNames = state.wheelNames || availableNames;
+      const n = names.length;
+      const sliceRad = (Math.PI * 2) / n;
+      const fontSize = Math.max(11, Math.min(26, Math.round((size * 0.55) / Math.max(n, 6))));
 
-      drawWheel(wheelNames);
+      for (let i = 0; i < n; i++) {
+        // เริ่มวาดช่องที่ 0 ที่ 12 นาฬิกา (-90 องศา) หมุนตามเข็มนาฬิกา
+        const startAngle = i * sliceRad - Math.PI / 2;
+        const endAngle = startAngle + sliceRad;
 
-      if (isFirstSync) {
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = SLICE_COLORS[i % SLICE_COLORS.length];
+        ctx.fill();
 
-        // เปิดหน้าจอครั้งแรก ให้ตั้งองศาตามฐานข้อมูล
-        // ไม่ต้องเล่น Animation ของรอบเก่า
-        currentAngle = state.currentAngle || 0;
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.stroke();
 
-        rotator.style.transition = 'none';
-        rotator.style.transform =
-          `rotate(${currentAngle}deg)`;
+        // วาดข้อความชื่อ
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(startAngle + sliceRad / 2);
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `600 ${fontSize}px Prompt, sans-serif`;
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+        ctx.shadowBlur = 4;
 
-        void rotator.offsetWidth;
-
-      } else if (state.winnerIndex >= 0) {
-
-        // รอบใหม่ ให้หมุนจากองศาเดิมไปยังเป้าหมายใหม่
-        animateToWinner(
-          state.targetAngle,
-          state.winnerName,
-          state.spinId
-        );
-
-      } else {
-
-        currentAngle = state.currentAngle || 0;
-
-        rotator.style.transition = 'none';
-        rotator.style.transform =
-          `rotate(${currentAngle}deg)`;
-
-      }
-
-    }
-
-    // แสดงข้อมูลผู้ชนะ
-    if (state.winnerName) {
-      document.getElementById('lastWinner').textContent =
-        state.winnerName;
-    }
-
-    // ซิงก์หน้าต่างประกาศผู้ชนะ
-    if (state.showModal) {
-
-      document.getElementById('winnerName').textContent =
-        state.winnerName;
-
-      document.getElementById('winnerModal')
-        .classList.add('show');
-
-    } else {
-
-      document.getElementById('winnerModal')
-        .classList.remove('show');
-
-    }
-
-    // อัปเดตรายชื่อบนวงล้อเมื่อไม่ได้หมุน
-    if (!isAnimating && !state.showModal) {
-
-      if (state.wheelNames.length === 0) {
-        wheelNames = availableNames;
-        drawWheel(wheelNames);
-      }
-
-    }
-
-  } catch (err) {
-
-    document.getElementById('connectionStatus').textContent =
-      '● Connection Error';
-
-    document.getElementById('syncStatus').textContent =
-      'ไม่สามารถเชื่อมต่อ API';
-
-    console.error(err);
-
-  } finally {
-
-    polling = false;
-
-  }
-
-}
-
-
-// ===========================================
-// ANIMATE WHEEL
-// ===========================================
-
-
-function animateToWinner(targetAngle, winnerName, spinId) {
-
-  isAnimating = true;
-
-  // คำนวณระยะเวลาหมุน
-  const delta = Math.max(
-    0,
-    targetAngle - currentAngle
-  );
-
-  const duration = Math.max(
-    6500,
-    Math.min(12000, delta / 360 * 650)
-  );
-
-  // เริ่ม Animation
-  rotator.style.transition =
-    `transform ${duration}ms cubic-bezier(0.12, 0.75, 0.12, 1)`;
-
-  rotator.style.transform =
-    `rotate(${targetAngle}deg)`;
-
-  // บันทึกองศาปลายทางหลังสั่ง Animation
-  currentAngle = targetAngle;
-
-  document.getElementById('spinButton').disabled = true;
-
-  spinTimer = setTimeout(async () => {
-
-    isAnimating = false;
-    spinTimer = null;
-
-    document.getElementById('spinButton').disabled = false;
-
-    if (!PROJECTOR_MODE) {
-
-      if (modalShownForSpin !== spinId) {
-
-        modalShownForSpin = spinId;
-
-        try {
-          await apiPost('SHOW_MODAL');
-        } catch (err) {
-          console.error(err);
+        let label = names[i];
+        const maxLen = n > 20 ? 12 : 18;
+        if (label.length > maxLen) {
+          label = label.slice(0, maxLen - 1) + '…';
         }
+        ctx.fillText(label, radius - Math.max(16, size * 0.045), 0);
+        ctx.restore();
+      }
+    }
 
+    function setWheelAngle(angle, animate) {
+      currentRenderedAngle = angle;
+      if (animate) {
+        wheelCanvas.style.transition = `transform ${SPIN_DURATION_MS}ms cubic-bezier(0.12, 0.85, 0.15, 1)`;
+      } else {
+        wheelCanvas.style.transition = 'none';
+      }
+      wheelCanvas.style.transform = `rotate(${angle}deg)`;
+    }
+
+    // ส่งคำสั่ง POST ไปยัง GAS แบบเลี่ยง CORS Preflight
+    async function postAction(payload) {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    }
+
+    // อัปเดต UI และซิงก์สถานะจากข้อมูลที่ได้จาก Server
+    function applyServerData(data) {
+      if (!data || !data.ok) return;
+
+      const listChanged = JSON.stringify(participants) !== JSON.stringify(data.participants);
+      participants = data.participants || [];
+
+      availableCountEl.textContent = participants.length;
+      wonCountEl.textContent = data.wonCount || 0;
+      projCountEl.textContent = participants.length;
+
+      if (listChanged || !isInitialized) {
+        drawWheel(participants);
+        renderChips(participants);
       }
 
+      const st = data.state;
+
+      // โหลดครั้งแรก: ตั้งองศาปัจจุบันทันทีโดยไม่หมุนย้อนหลัง
+      if (!isInitialized) {
+        isInitialized = true;
+        lastSpinId = st.spinId;
+        setWheelAngle(st.targetAngle || 0, false);
+        toggleModal(st.showModal, st.winnerName);
+        updateButtons();
+        return;
+      }
+
+      // กรณีถูก Reset ทั้งหมด
+      if (st.spinId === '0' && lastSpinId !== '0') {
+        lastSpinId = '0';
+        isSpinning = false;
+        clearTimeout(spinTimeoutId);
+        setWheelAngle(0, false);
+        toggleModal(false, '');
+        updateButtons();
+        return;
+      }
+
+      // ตรวจพบการหมุนรอบใหม่ (spinId เปลี่ยน)
+      if (st.spinId && st.spinId !== '0' && st.spinId !== lastSpinId) {
+        lastSpinId = st.spinId;
+        isSpinning = true;
+        toggleModal(false, '');
+        updateButtons();
+
+        // สั่งหมุนพร้อมกันทั้งมือถือและโปรเจคเตอร์
+        requestAnimationFrame(() => {
+          setWheelAngle(st.targetAngle, true);
+        });
+
+        clearTimeout(spinTimeoutId);
+        spinTimeoutId = setTimeout(async () => {
+          isSpinning = false;
+          updateButtons();
+          // โหมดควบคุมเป็นคนสั่งเปิด Modal เพื่อให้เด้งพร้อมกันทั้ง 2 จอ
+          if (!isProjector) {
+            try {
+              const res = await postAction({ action: 'SHOW_MODAL' });
+              applyServerData(res);
+            } catch (err) {
+              console.error('SHOW_MODAL error:', err);
+            }
+          }
+        }, SPIN_DURATION_MS + 150);
+      }
+
+      // ซิงก์การเปิด/ปิด Modal เมื่อไม่ได้กำลังหมุนอยู่
+      if (!isSpinning) {
+        toggleModal(st.showModal, st.winnerName);
+      }
+      updateButtons();
     }
 
-    pollState();
-
-  }, duration);
-
-}
-
-
-// ===========================================
-// CONTROLLER ACTIONS
-// ===========================================
-
-async function requestSpin() {
-
-  if (isAnimating) return;
-
-  const button = document.getElementById('spinButton');
-
-  button.disabled = true;
-
-  try {
-
-    await apiPost('SPIN');
-
-    // The actual winner and angle arrive through polling.
-    await pollState();
-
-  } catch (err) {
-
-    alert(err.message || 'ไม่สามารถหมุนวงล้อได้');
-
-  } finally {
-
-    if (!isAnimating) {
-      button.disabled = false;
+    function renderChips(list) {
+      if (!list.length) {
+        nameChipsEl.innerHTML = '<span style="color:var(--text-muted);font-size:0.82rem;">ไม่มีรายชื่อคงเหลือ</span>';
+        return;
+      }
+      nameChipsEl.innerHTML = list
+        .map(name => `<span class="chip">${escapeHtml(name)}</span>`)
+        .join('');
     }
 
-  }
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
-}
+    function updateButtons() {
+      btnSpin.disabled = isSpinning || participants.length === 0;
+      btnSpin.textContent = isSpinning ? '⏳ กำลังหมุนวงล้อ...' : '🎯 หมุนวงล้อเลย!';
+    }
 
-async function addNames() {
+    function toggleModal(show, winnerName) {
+      const currentlyShown = winnerModal.classList.contains('show');
+      if (show) {
+        modalWinnerName.textContent = winnerName || '-';
+        if (!currentlyShown) {
+          winnerModal.classList.add('show');
+          startConfetti();
+        }
+      } else {
+        if (currentlyShown) {
+          winnerModal.classList.remove('show');
+          stopConfetti();
+        }
+      }
+    }
 
-  const input = document.getElementById('namesInput');
+    // ========== ระบบ Polling ทุก 1.5 วินาที ==========
+    async function pollLoop() {
+      try {
+        const res = await fetch(`${GAS_URL}?t=${Date.now()}`);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        setConnectionStatus(true, 'ซิงก์เรียลไทม์ปกติ');
+        applyServerData(data);
+      } catch (err) {
+        setConnectionStatus(false, 'ขาดการเชื่อมต่อ (กำลังลองใหม่...)');
+      } finally {
+        setTimeout(pollLoop, POLL_INTERVAL_MS);
+      }
+    }
 
-  const names = input.value
-    .split(/\r?\n/)
-    .map(n => n.trim())
-    .filter(Boolean);
-
-  if (names.length === 0) {
-    alert('กรุณากรอกรายชื่อ');
-    return;
-  }
-
-  try {
-
-    const result = await apiPost('ADD_NAMES', {
-      names: names
+    // ========== Event Listeners (โหมดควบคุม) ==========
+    btnSpin.addEventListener('click', async () => {
+      if (isSpinning || participants.length === 0) return;
+      btnSpin.disabled = true;
+      btnSpin.textContent = '⏳ กำลังส่งคำสั่งหมุน...';
+      try {
+        const data = await postAction({ action: 'SPIN' });
+        if (!data.ok) throw new Error(data.error || 'ไม่สามารถหมุนได้');
+        applyServerData(data);
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + err.message);
+        updateButtons();
+      }
     });
 
-    alert(`เพิ่มรายชื่อสำเร็จ ${result.added} คน`);
-
-    input.value = '';
-
-    await pollState();
-
-  } catch (err) {
-    alert(err.message);
-  }
-
-}
-
-async function closeWinnerModal() {
-
-  try {
-
-    await apiPost('CLOSE_MODAL', {
-      removeWinner: true
+    btnCloseRemove.addEventListener('click', async () => {
+      btnCloseRemove.disabled = true;
+      try {
+        const data = await postAction({ action: 'CLOSE_MODAL', removeWinner: true });
+        applyServerData(data);
+        showToast('ตัดชื่อผู้ชนะออกเรียบร้อยแล้ว');
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        btnCloseRemove.disabled = false;
+      }
     });
 
-    await pollState();
+    btnCloseKeep.addEventListener('click', async () => {
+      btnCloseKeep.disabled = true;
+      try {
+        const data = await postAction({ action: 'CLOSE_MODAL', removeWinner: false });
+        applyServerData(data);
+      } catch (err) {
+        showToast('เกิดข้อผิดพลาด: ' + err.message);
+      } finally {
+        btnCloseKeep.disabled = false;
+      }
+    });
 
-  } catch (err) {
-    alert(err.message);
-  }
+    btnAddNames.addEventListener('click', async () => {
+      const raw = namesInput.value.trim();
+      if (!raw) {
+        showToast('กรุณากรอกรายชื่อก่อนกดเพิ่ม');
+        return;
+      }
+      btnAddNames.disabled = true;
+      try {
+        const data = await postAction({ action: 'ADD_NAMES', names: raw });
+        namesInput.value = '';
+        applyServerData(data);
+        showToast('เพิ่มรายชื่อเรียบร้อยแล้ว');
+      } catch (err) {
+        showToast('เพิ่มรายชื่อไม่สำเร็จ: ' + err.message);
+      } finally {
+        btnAddNames.disabled = false;
+      }
+    });
 
-}
+    btnReset.addEventListener('click', async () => {
+      if (!confirm('ยืนยันรีเซ็ตรายชื่อทั้งหมดกลับมาเป็น AVAILABLE และล้างสถานะหน้าจอ?')) return;
+      btnReset.disabled = true;
+      try {
+        const data = await postAction({ action: 'RESET_ALL' });
+        applyServerData(data);
+        showToast('รีเซ็ตระบบทั้งหมดแล้ว');
+      } catch (err) {
+        showToast('รีเซ็ตไม่สำเร็จ: ' + err.message);
+      } finally {
+        btnReset.disabled = false;
+      }
+    });
 
-async function resetAll() {
+    btnCopyProjector.addEventListener('click', async () => {
+      const projectorUrl = `${window.location.origin}${window.location.pathname}?mode=projector`;
+      try {
+        await navigator.clipboard.writeText(projectorUrl);
+        showToast('คัดลอกลิงก์จอโปรเจคเตอร์แล้ว!');
+      } catch {
+        prompt('คัดลอกลิงก์นี้ไปเปิดบนจอโปรเจคเตอร์:', projectorUrl);
+      }
+    });
 
-  const confirmReset = confirm(
-    'ยืนยันการรีเซ็ตข้อมูลทั้งหมดหรือไม่?'
-  );
+    // วาดวงล้อใหม่เมื่อปรับขนาดหน้าจอ
+    window.addEventListener('resize', () => drawWheel(participants));
 
-  if (!confirmReset) return;
+    // ========== เอฟเฟกต์ Confetti เมื่อเปิด Modal ==========
+    const confettiCanvas = document.getElementById('confettiCanvas');
+    const cCtx = confettiCanvas.getContext('2d');
+    let particles = [];
 
-  try {
+    function startConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      const colors = ['#f59e0b', '#3b82f6', '#10b981', '#ec4899', '#eab308', '#a855f7'];
+      particles = Array.from({ length: 110 }, () => ({
+        x: Math.random() * confettiCanvas.width,
+        y: Math.random() * -confettiCanvas.height,
+        w: Math.random() * 10 + 6,
+        h: Math.random() * 6 + 4,
+        vx: (Math.random() - 0.5) * 3,
+        vy: Math.random() * 4 + 2.5,
+        rot: Math.random() * Math.PI * 2,
+        vRot: (Math.random() - 0.5) * 0.15,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      }));
 
-    await apiPost('RESET_ALL');
+      function frame() {
+        cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+        for (const p of particles) {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += p.vRot;
+          if (p.y > confettiCanvas.height + 20) {
+            p.y = -15;
+            p.x = Math.random() * confettiCanvas.width;
+          }
+          cCtx.save();
+          cCtx.translate(p.x, p.y);
+          cCtx.rotate(p.rot);
+          cCtx.fillStyle = p.color;
+          cCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          cCtx.restore();
+        }
+        confettiAnimId = requestAnimationFrame(frame);
+      }
+      cancelAnimationFrame(confettiAnimId);
+      frame();
+    }
 
-    currentSpinId = null;
-    currentAngle = 0;
-    modalShownForSpin = null;
+    function stopConfetti() {
+      cancelAnimationFrame(confettiAnimId);
+      cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+    }
 
-    await pollState();
-
-    alert('รีเซ็ตข้อมูลเรียบร้อยแล้ว');
-
-  } catch (err) {
-    alert(err.message);
-  }
-
-}
-
-// ===========================================
-// PROJECTOR LINK
-// ===========================================
-
-async function copyProjectorLink() {
-
-  const url = new URL(location.href);
-
-  url.searchParams.set('mode', 'projector');
-
-  try {
-
-    await navigator.clipboard.writeText(url.href);
-
-    alert('คัดลอกลิงก์โปรเจคเตอร์เรียบร้อยแล้ว');
-
-  } catch (err) {
-
-    prompt('คัดลอกลิงก์นี้:', url.href);
-
-  }
-
-}
-
-// ===========================================
-// INITIALIZE
-// ===========================================
-
-drawWheel([]);
-
-pollState();
-
-setInterval(pollState, POLLING_INTERVAL);
-
-</script>
+    // ========== เริ่มการทำงาน ==========
+    if (!GAS_URL || GAS_URL === 'YOUR_GAS_WEB_APP_URL') {
+      document.getElementById('configBanner').style.display = 'block';
+      setConnectionStatus(false, 'ยังไม่ตั้งค่า GAS_URL');
+      drawWheel([]);
+    } else {
+      drawWheel([]);
+      pollLoop();
+    }
+  </script>
 </body>
 </html>

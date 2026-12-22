@@ -1,0 +1,1003 @@
+
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lucky Wheel | ระบบหมุนวงล้อจับฉลาก</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #080e20;
+  --panel: #111b35;
+  --primary: #7657ff;
+  --secondary: #00d4ff;
+  --text: #ffffff;
+  --muted: #9baaca;
+  --gold: #ffd45c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: 'Kanit', sans-serif;
+  background:
+    radial-gradient(circle at 50% 10%, #25376b 0%, transparent 45%),
+    var(--bg);
+  color: var(--text);
+}
+
+button, textarea {
+  font-family: inherit;
+}
+
+.app {
+  max-width: 1250px;
+  margin: auto;
+  padding: 22px;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.brand {
+  font-size: 25px;
+  font-weight: 700;
+}
+
+.brand span {
+  color: var(--gold);
+}
+
+.subtitle {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.status {
+  color: #65f5b3;
+  font-size: 12px;
+}
+
+.main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 22px;
+  align-items: start;
+}
+
+.wheel-panel,
+.control-panel {
+  background: rgba(17, 27, 53, .92);
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 24px;
+  padding: 22px;
+  box-shadow: 0 15px 50px #0004;
+}
+
+.wheel-area {
+  width: min(100%, 660px);
+  aspect-ratio: 1;
+  margin: 15px auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wheel-rotator {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  border: 9px solid #e8c66b;
+  box-shadow:
+    0 0 0 7px #392e6d,
+    0 0 40px #8d6cff66,
+    inset 0 0 25px #0008;
+  overflow: hidden;
+  transform: rotate(0deg);
+  will-change: transform;
+}
+
+#wheel {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.pointer {
+  position: absolute;
+  z-index: 5;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 23px solid transparent;
+  border-right: 23px solid transparent;
+  border-top: 55px solid var(--gold);
+  filter: drop-shadow(0 5px 5px #0009);
+}
+
+.wheel-center {
+  position: absolute;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #ffe98a, #d59c27);
+  border: 7px solid #fff;
+  display: grid;
+  place-items: center;
+  color: #3b2355;
+  font-size: 23px;
+  font-weight: 700;
+  z-index: 3;
+  box-shadow: 0 4px 20px #0008;
+}
+
+.spin-button {
+  width: 100%;
+  border: none;
+  border-radius: 15px;
+  padding: 16px;
+  font-size: 23px;
+  font-weight: 700;
+  color: white;
+  cursor: pointer;
+  background: linear-gradient(120deg, #7657ff, #d64dff);
+  box-shadow: 0 7px 25px #7657ff55;
+  transition: .2s;
+}
+
+.spin-button:hover {
+  filter: brightness(1.15);
+  transform: translateY(-2px);
+}
+
+.spin-button:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.control-panel h3 {
+  margin: 0 0 15px;
+  font-size: 18px;
+}
+
+textarea {
+  width: 100%;
+  min-height: 150px;
+  resize: vertical;
+  border: 1px solid #36466b;
+  border-radius: 12px;
+  padding: 13px;
+  background: #0b142b;
+  color: white;
+  font-size: 14px;
+  outline: none;
+}
+
+textarea:focus {
+  border-color: var(--secondary);
+}
+
+.btn {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: none;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+  color: white;
+  background: #33446d;
+}
+
+.btn.add {
+  background: linear-gradient(120deg, #0bbf9b, #00a7d5);
+}
+
+.btn.projector {
+  background: linear-gradient(120deg, #d58a27, #e7ae36);
+  color: #241600;
+}
+
+.btn.reset {
+  background: #a63350;
+}
+
+.info {
+  margin-top: 20px;
+  padding: 14px;
+  background: #0b142b;
+  border-radius: 12px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 2;
+}
+
+.info strong {
+  color: white;
+}
+
+.footer {
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+  padding: 25px;
+}
+
+/* Winner modal */
+.modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: rgba(3, 6, 20, .93);
+  backdrop-filter: blur(12px);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal.show {
+  display: flex;
+}
+
+.modal-content {
+  width: min(600px, 100%);
+  text-align: center;
+  padding: 45px 25px;
+  border-radius: 28px;
+  background: linear-gradient(145deg, #25366b, #171333);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 70px #9c63ff55;
+  animation: pop .5s ease;
+}
+
+@keyframes pop {
+  from { transform: scale(.65); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+.trophy {
+  font-size: 75px;
+}
+
+.winner-title {
+  font-size: clamp(26px, 5vw, 40px);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.winner-name {
+  font-size: clamp(30px, 7vw, 65px);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  margin: 20px 0;
+  color: white;
+  text-shadow: 0 0 25px #ffd45c88;
+}
+
+.modal-content .btn {
+  max-width: 220px;
+  background: linear-gradient(120deg, #7657ff, #d64dff);
+}
+
+.projector-mode .app {
+  max-width: 100%;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 12px;
+}
+
+.projector-mode .header {
+  justify-content: center;
+  margin-bottom: 0;
+}
+
+.projector-mode .brand {
+  font-size: clamp(25px, 4vw, 50px);
+}
+
+.projector-mode .subtitle,
+.projector-mode .control-panel,
+.projector-mode .spin-button,
+.projector-mode .footer {
+  display: none !important;
+}
+
+.projector-mode .main {
+  display: block;
+}
+
+.projector-mode .wheel-panel {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+
+.projector-mode .wheel-area {
+  width: min(82vh, 78vw, 900px);
+  margin: 15px auto;
+}
+
+.projector-mode .wheel-center {
+  width: 95px;
+  height: 95px;
+  font-size: 30px;
+}
+
+.projector-mode .status {
+  display: none;
+}
+
+@media(max-width: 850px) {
+  .main {
+    grid-template-columns: 1fr;
+  }
+
+  .wheel-area {
+    width: min(100%, 520px);
+  }
+
+  .app {
+    padding: 12px;
+  }
+
+  .wheel-panel,
+  .control-panel {
+    padding: 15px;
+  }
+}
+
+@media(max-width: 480px) {
+  .brand {
+    font-size: 19px;
+  }
+
+  .wheel-area {
+    width: 100%;
+  }
+
+  .wheel-center {
+    width: 55px;
+    height: 55px;
+    font-size: 18px;
+  }
+
+  .pointer {
+    border-left-width: 17px;
+    border-right-width: 17px;
+    border-top-width: 42px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app" id="app">
+
+  <header class="header">
+    <div>
+      <div class="brand">🎡 LUCKY <span>WHEEL</span></div>
+      <div class="subtitle">ระบบหมุนวงล้อจับฉลากแบบเรียลไทม์</div>
+    </div>
+    <div class="status" id="connectionStatus">
+      ● Connecting...
+    </div>
+  </header>
+
+  <main class="main">
+
+    <section class="wheel-panel">
+
+      <div class="wheel-area">
+
+        <div class="pointer"></div>
+
+        <div class="wheel-rotator" id="wheelRotator">
+          <canvas id="wheel" width="1000" height="1000"></canvas>
+        </div>
+
+        <div class="wheel-center">GO</div>
+
+      </div>
+
+      <button class="spin-button" id="spinButton"
+        onclick="requestSpin()">
+        🎯 หมุนวงล้อ
+      </button>
+
+    </section>
+
+    <aside class="control-panel">
+
+      <h3>⚙️ จัดการวงล้อ</h3>
+
+      <label>เพิ่มรายชื่อ (1 บรรทัดต่อ 1 คน)</label>
+
+      <textarea id="namesInput"
+        placeholder="สมชาย&#10;สมหญิง&#10;วิชัย&#10;สุดา"></textarea>
+
+      <button class="btn add" onclick="addNames()">
+        ＋ เพิ่มรายชื่อ
+      </button>
+
+      <button class="btn projector" onclick="copyProjectorLink()">
+        📺 คัดลอกลิงก์โปรเจคเตอร์
+      </button>
+
+      <button class="btn reset" onclick="resetAll()">
+        ↻ รีเซ็ตข้อมูลทั้งหมด
+      </button>
+
+      <div class="info">
+        <div>👥 รายชื่อคงเหลือ:
+          <strong id="remainingCount">0</strong> คน
+        </div>
+        <div>🏆 ผู้ชนะล่าสุด:
+          <strong id="lastWinner">-</strong>
+        </div>
+        <div>🔄 สถานะ:
+          <strong id="syncStatus">กำลังซิงก์</strong>
+        </div>
+      </div>
+
+    </aside>
+
+  </main>
+
+  <footer class="footer">
+    LUCKY WHEEL SYSTEM | Google Apps Script + Google Sheets
+  </footer>
+
+</div>
+
+<!-- Winner Modal -->
+<div class="modal" id="winnerModal">
+  <div class="modal-content">
+
+    <div class="trophy">🏆</div>
+
+    <div class="winner-title">
+      CONGRATULATIONS!
+    </div>
+
+    <div style="color:#c5cbe0">
+      ผู้โชคดีได้รับรางวัล ได้แก่
+    </div>
+
+    <div class="winner-name" id="winnerName">
+      -
+    </div>
+
+    <div style="color:#ffd45c;font-size:20px">
+      🎉 ยินดีด้วยครับ! 🎉
+    </div>
+
+    <button class="btn" id="closeModalButton"
+      onclick="closeWinnerModal()">
+      ตกลง
+    </button>
+
+  </div>
+</div>
+
+<script>
+
+// ===========================================
+// CONFIGURATION
+// ===========================================
+
+const GAS_URL = "https://script.google.com/macros/s/AKfycbzeeeYlgOuGcLqipUhdV0IU5oZdy6H7jFURxdKir_8d-2uMhOpGhga0_maiXRVVqwmlzA/exec";
+
+const POLLING_INTERVAL = 1500;
+const SPIN_DURATION = 6500;
+
+const COLORS = [
+  '#ff595e',
+  '#ffca3a',
+  '#8ac926',
+  '#1982c4',
+  '#6a4c93',
+  '#f15bb5',
+  '#00bbf9',
+  '#00f5d4',
+  '#ff924c',
+  '#b388eb',
+  '#e63946',
+  '#43aa8b'
+];
+
+const params = new URLSearchParams(location.search);
+const PROJECTOR_MODE = params.get('mode') === 'projector';
+
+if (PROJECTOR_MODE) {
+  document.body.classList.add('projector-mode');
+  document.getElementById('app').classList.add('projector-mode');
+}
+
+// ===========================================
+// GLOBAL STATE
+// ===========================================
+
+let availableNames = [];
+let wheelNames = [];
+
+let currentSpinId = null;
+let currentAngle = 0;
+
+let isAnimating = false;
+let spinTimer = null;
+let polling = false;
+let modalShownForSpin = null;
+
+const canvas = document.getElementById('wheel');
+const ctx = canvas.getContext('2d');
+
+const rotator = document.getElementById('wheelRotator');
+
+// ===========================================
+// API
+// ===========================================
+
+async function apiGet() {
+
+  const response = await fetch(
+    GAS_URL + '?t=' + Date.now(),
+    { method: 'GET', cache: 'no-store' }
+  );
+
+  if (!response.ok) {
+    throw new Error('API GET failed');
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'API Error');
+  }
+
+  return data;
+}
+
+async function apiPost(action, extra = {}) {
+
+  const response = await fetch(GAS_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'text/plain;charset=utf-8'
+    },
+    body: JSON.stringify({
+      action: action,
+      ...extra
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error('API POST failed');
+  }
+
+  const data = await response.json();
+
+  if (!data.success) {
+    throw new Error(data.message || 'API Error');
+  }
+
+  return data.data;
+}
+
+// ===========================================
+// DRAW WHEEL
+// ===========================================
+
+function drawWheel(names) {
+
+  ctx.clearRect(0, 0, 1000, 1000);
+
+  if (!names || names.length === 0) {
+
+    ctx.fillStyle = '#26345b';
+    ctx.beginPath();
+    ctx.arc(500, 500, 490, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 38px Kanit';
+    ctx.textAlign = 'center';
+    ctx.fillText('เพิ่มรายชื่อเพื่อเริ่มต้น', 500, 510);
+
+    return;
+  }
+
+  const count = names.length;
+  const step = (Math.PI * 2) / count;
+
+  names.forEach((name, i) => {
+
+    const start = -Math.PI / 2 + i * step;
+    const end = start + step;
+
+    ctx.beginPath();
+    ctx.moveTo(500, 500);
+    ctx.arc(500, 500, 485, start, end);
+    ctx.closePath();
+
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.save();
+
+    ctx.translate(500, 500);
+    ctx.rotate(start + step / 2);
+
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+
+    const fontSize = count > 35 ? 17 :
+                     count > 20 ? 21 :
+                     count > 12 ? 25 : 31;
+
+    ctx.font = `600 ${fontSize}px Kanit`;
+
+    let label = String(name);
+
+    if (label.length > 22) {
+      label = label.substring(0, 20) + '…';
+    }
+
+    ctx.shadowColor = '#000000';
+    ctx.shadowBlur = 4;
+
+    ctx.fillText(label, 430, 0);
+
+    ctx.restore();
+
+  });
+
+}
+
+// ===========================================
+// POLLING / STATE MIRRORING
+// ===========================================
+
+async function pollState() {
+
+  if (polling) return;
+
+  polling = true;
+
+  try {
+
+    const data = await apiGet();
+
+    const state = data.state;
+
+    document.getElementById('connectionStatus').textContent =
+      '● Connected';
+
+    document.getElementById('syncStatus').textContent =
+      'เชื่อมต่อแล้ว';
+
+    availableNames = data.availableNames || [];
+
+    document.getElementById('remainingCount').textContent =
+      availableNames.length;
+
+    if (
+      state.spinId !== currentSpinId
+    ) {
+
+      currentSpinId = state.spinId;
+
+      if (spinTimer) {
+        clearTimeout(spinTimer);
+        spinTimer = null;
+      }
+
+      const snapshot = state.wheelNames || [];
+
+      wheelNames = snapshot.length
+        ? snapshot
+        : availableNames;
+
+      currentAngle = state.currentAngle || 0;
+
+      drawWheel(wheelNames);
+
+      rotator.style.transition = 'none';
+      rotator.style.transform =
+        `rotate(${currentAngle}deg)`;
+
+      // Force browser to apply initial transform.
+      void rotator.offsetWidth;
+
+      if (state.winnerIndex >= 0 && wheelNames.length) {
+
+        animateToWinner(
+          state.targetAngle,
+          state.winnerName,
+          state.spinId
+        );
+
+      }
+
+    }
+
+    // Keep the same snapshot while a spin is active.
+    if (!isAnimating && !state.showModal) {
+
+      if (
+        !state.winnerName ||
+        state.wheelNames.length === 0
+      ) {
+        wheelNames = availableNames;
+        drawWheel(wheelNames);
+      }
+
+    }
+
+    if (state.winnerName) {
+      document.getElementById('lastWinner').textContent =
+        state.winnerName;
+    }
+
+    // Mirror modal state on every connected screen.
+    if (state.showModal) {
+
+      document.getElementById('winnerName').textContent =
+        state.winnerName;
+
+      document.getElementById('winnerModal')
+        .classList.add('show');
+
+    } else {
+
+      document.getElementById('winnerModal')
+        .classList.remove('show');
+
+    }
+
+  } catch (err) {
+
+    document.getElementById('connectionStatus').textContent =
+      '● Connection Error';
+
+    document.getElementById('syncStatus').textContent =
+      'ไม่สามารถเชื่อมต่อ API';
+
+    console.error(err);
+
+  } finally {
+    polling = false;
+  }
+
+}
+
+// ===========================================
+// ANIMATE WHEEL
+// ===========================================
+
+function animateToWinner(targetAngle, winnerName, spinId) {
+
+  isAnimating = true;
+
+  const delta = Math.max(
+    0,
+    targetAngle - currentAngle
+  );
+
+  // Scale animation duration according to spin distance.
+  const duration = Math.max(
+    SPIN_DURATION,
+    Math.min(12000, delta / 360 * 650)
+  );
+
+  rotator.style.transition =
+    `transform ${duration}ms cubic-bezier(0.12, 0.75, 0.12, 1)`;
+
+  rotator.style.transform =
+    `rotate(${targetAngle}deg)`;
+
+  currentAngle = targetAngle;
+
+  document.getElementById('spinButton').disabled = true;
+
+  spinTimer = setTimeout(async () => {
+
+    isAnimating = false;
+    spinTimer = null;
+
+    document.getElementById('spinButton').disabled = false;
+
+    // Only the controller sends SHOW_MODAL.
+    // Projector receives the resulting shared state.
+    if (!PROJECTOR_MODE) {
+
+      if (modalShownForSpin !== spinId) {
+
+        modalShownForSpin = spinId;
+
+        try {
+          await apiPost('SHOW_MODAL');
+        } catch (err) {
+          console.error(err);
+        }
+
+      }
+
+    }
+
+    pollState();
+
+  }, duration);
+
+}
+
+// ===========================================
+// CONTROLLER ACTIONS
+// ===========================================
+
+async function requestSpin() {
+
+  if (isAnimating) return;
+
+  const button = document.getElementById('spinButton');
+
+  button.disabled = true;
+
+  try {
+
+    await apiPost('SPIN');
+
+    // The actual winner and angle arrive through polling.
+    await pollState();
+
+  } catch (err) {
+
+    alert(err.message || 'ไม่สามารถหมุนวงล้อได้');
+
+  } finally {
+
+    if (!isAnimating) {
+      button.disabled = false;
+    }
+
+  }
+
+}
+
+async function addNames() {
+
+  const input = document.getElementById('namesInput');
+
+  const names = input.value
+    .split(/\r?\n/)
+    .map(n => n.trim())
+    .filter(Boolean);
+
+  if (names.length === 0) {
+    alert('กรุณากรอกรายชื่อ');
+    return;
+  }
+
+  try {
+
+    const result = await apiPost('ADD_NAMES', {
+      names: names
+    });
+
+    alert(`เพิ่มรายชื่อสำเร็จ ${result.added} คน`);
+
+    input.value = '';
+
+    await pollState();
+
+  } catch (err) {
+    alert(err.message);
+  }
+
+}
+
+async function closeWinnerModal() {
+
+  try {
+
+    await apiPost('CLOSE_MODAL', {
+      removeWinner: true
+    });
+
+    await pollState();
+
+  } catch (err) {
+    alert(err.message);
+  }
+
+}
+
+async function resetAll() {
+
+  const confirmReset = confirm(
+    'ยืนยันการรีเซ็ตข้อมูลทั้งหมดหรือไม่?'
+  );
+
+  if (!confirmReset) return;
+
+  try {
+
+    await apiPost('RESET_ALL');
+
+    currentSpinId = null;
+    currentAngle = 0;
+    modalShownForSpin = null;
+
+    await pollState();
+
+    alert('รีเซ็ตข้อมูลเรียบร้อยแล้ว');
+
+  } catch (err) {
+    alert(err.message);
+  }
+
+}
+
+// ===========================================
+// PROJECTOR LINK
+// ===========================================
+
+async function copyProjectorLink() {
+
+  const url = new URL(location.href);
+
+  url.searchParams.set('mode', 'projector');
+
+  try {
+
+    await navigator.clipboard.writeText(url.href);
+
+    alert('คัดลอกลิงก์โปรเจคเตอร์เรียบร้อยแล้ว');
+
+  } catch (err) {
+
+    prompt('คัดลอกลิงก์นี้:', url.href);
+
+  }
+
+}
+
+// ===========================================
+// INITIALIZE
+// ===========================================
+
+drawWheel([]);
+
+pollState();
+
+setInterval(pollState, POLLING_INTERVAL);
+
+</script>
+</body>
+</html>

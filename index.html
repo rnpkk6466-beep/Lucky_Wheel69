@@ -684,6 +684,7 @@ function drawWheel(names) {
 // POLLING / STATE MIRRORING
 // ===========================================
 
+
 async function pollState() {
 
   if (polling) return;
@@ -693,7 +694,6 @@ async function pollState() {
   try {
 
     const data = await apiGet();
-
     const state = data.state;
 
     document.getElementById('connectionStatus').textContent =
@@ -707,9 +707,13 @@ async function pollState() {
     document.getElementById('remainingCount').textContent =
       availableNames.length;
 
-    if (
-      state.spinId !== currentSpinId
-    ) {
+    // ตรวจสอบว่าเป็นการเชื่อมต่อครั้งแรกหรือไม่
+    const isFirstSync = currentSpinId === null;
+
+    // ตรวจพบการหมุนครั้งใหม่
+    if (state.spinId !== currentSpinId) {
+
+      const previousSpinId = currentSpinId;
 
       currentSpinId = state.spinId;
 
@@ -718,54 +722,50 @@ async function pollState() {
         spinTimer = null;
       }
 
-      const snapshot = state.wheelNames || [];
-
-      wheelNames = snapshot.length
-        ? snapshot
-        : availableNames;
-
-      currentAngle = state.currentAngle || 0;
+      wheelNames = state.wheelNames || availableNames;
 
       drawWheel(wheelNames);
 
-      rotator.style.transition = 'none';
-      rotator.style.transform =
-        `rotate(${currentAngle}deg)`;
+      if (isFirstSync) {
 
-      // Force browser to apply initial transform.
-      void rotator.offsetWidth;
+        // เปิดหน้าจอครั้งแรก ให้ตั้งองศาตามฐานข้อมูล
+        // ไม่ต้องเล่น Animation ของรอบเก่า
+        currentAngle = state.currentAngle || 0;
 
-      if (state.winnerIndex >= 0 && wheelNames.length) {
+        rotator.style.transition = 'none';
+        rotator.style.transform =
+          `rotate(${currentAngle}deg)`;
 
+        void rotator.offsetWidth;
+
+      } else if (state.winnerIndex >= 0) {
+
+        // รอบใหม่ ให้หมุนจากองศาเดิมไปยังเป้าหมายใหม่
         animateToWinner(
           state.targetAngle,
           state.winnerName,
           state.spinId
         );
 
+      } else {
+
+        currentAngle = state.currentAngle || 0;
+
+        rotator.style.transition = 'none';
+        rotator.style.transform =
+          `rotate(${currentAngle}deg)`;
+
       }
 
     }
 
-    // Keep the same snapshot while a spin is active.
-    if (!isAnimating && !state.showModal) {
-
-      if (
-        !state.winnerName ||
-        state.wheelNames.length === 0
-      ) {
-        wheelNames = availableNames;
-        drawWheel(wheelNames);
-      }
-
-    }
-
+    // แสดงข้อมูลผู้ชนะ
     if (state.winnerName) {
       document.getElementById('lastWinner').textContent =
         state.winnerName;
     }
 
-    // Mirror modal state on every connected screen.
+    // ซิงก์หน้าต่างประกาศผู้ชนะ
     if (state.showModal) {
 
       document.getElementById('winnerName').textContent =
@@ -781,6 +781,16 @@ async function pollState() {
 
     }
 
+    // อัปเดตรายชื่อบนวงล้อเมื่อไม่ได้หมุน
+    if (!isAnimating && !state.showModal) {
+
+      if (state.wheelNames.length === 0) {
+        wheelNames = availableNames;
+        drawWheel(wheelNames);
+      }
+
+    }
+
   } catch (err) {
 
     document.getElementById('connectionStatus').textContent =
@@ -792,36 +802,42 @@ async function pollState() {
     console.error(err);
 
   } finally {
+
     polling = false;
+
   }
 
 }
+
 
 // ===========================================
 // ANIMATE WHEEL
 // ===========================================
 
+
 function animateToWinner(targetAngle, winnerName, spinId) {
 
   isAnimating = true;
 
+  // คำนวณระยะเวลาหมุน
   const delta = Math.max(
     0,
     targetAngle - currentAngle
   );
 
-  // Scale animation duration according to spin distance.
   const duration = Math.max(
-    SPIN_DURATION,
+    6500,
     Math.min(12000, delta / 360 * 650)
   );
 
+  // เริ่ม Animation
   rotator.style.transition =
     `transform ${duration}ms cubic-bezier(0.12, 0.75, 0.12, 1)`;
 
   rotator.style.transform =
     `rotate(${targetAngle}deg)`;
 
+  // บันทึกองศาปลายทางหลังสั่ง Animation
   currentAngle = targetAngle;
 
   document.getElementById('spinButton').disabled = true;
@@ -833,8 +849,6 @@ function animateToWinner(targetAngle, winnerName, spinId) {
 
     document.getElementById('spinButton').disabled = false;
 
-    // Only the controller sends SHOW_MODAL.
-    // Projector receives the resulting shared state.
     if (!PROJECTOR_MODE) {
 
       if (modalShownForSpin !== spinId) {
@@ -856,6 +870,7 @@ function animateToWinner(targetAngle, winnerName, spinId) {
   }, duration);
 
 }
+
 
 // ===========================================
 // CONTROLLER ACTIONS

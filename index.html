@@ -27,7 +27,7 @@
       padding: 0;
     }
 
-    body {
+body {
   font-family: 'Prompt', system-ui, -apple-system, sans-serif;
   background-color: var(--bg-dark);
   color: var(--text-main);
@@ -36,18 +36,18 @@
   position: relative;
 }
 
-/* เลเยอร์ภาพพื้นหลังงานวัด 3D Chibi พร้อมเบลอนิดหน่อย */
+/* เลเยอร์ภาพพื้นหลังงานวัด 3D Chibi พร้อมเบลอเล็กน้อย */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -2;
   background: url('bg-temple-fair.jpg') center center / cover no-repeat;
-  filter: blur(5px) brightness(0.75); /* ปรับความเบลอ (4px-8px) และความสว่างได้ตรงนี้ */
-  transform: scale(1.06); /* ขยายขอบภาพเล็กน้อยเพื่อไม่ให้เห็นขอบขาวจากเอฟเฟกต์เบลอ */
+  filter: blur(5px) brightness(0.75); /* ปรับความเบลอและสว่างได้ตรงนี้ (แนะนำ 4px-8px) */
+  transform: scale(1.06); /* ขยายภาพเล็กน้อยเพื่อซ่อนขอบขาวจากการเบลอ */
 }
 
-/* เลเยอร์เงาไล่เฉด (Vignette) ช่วยให้วงล้อตรงกลางและตัวหนังสือเด่นชัด */
+/* เลเยอร์เงาไล่เฉด (Vignette) ช่วยให้วงล้อเด่นชัด */
 body::after {
   content: '';
   position: fixed;
@@ -60,6 +60,7 @@ body::after {
   );
   pointer-events: none;
 }
+
 
 
     #configBanner {

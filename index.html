@@ -54,7 +54,7 @@
     .app-container {
       max-width: 1180px;
       margin: 0 auto;
-      padding: 20px 16px 40px;
+      padding: 20px 16px 80px;
       display: grid;
       grid-template-columns: 1.15fr 0.85fr;
       gap: 28px;
@@ -417,6 +417,38 @@
       z-index: 30;
     }
 
+    /* ========== ปุ่มเปิด-ปิดเสียง ========== */
+    .sound-toggle {
+      position: fixed;
+      bottom: 18px;
+      left: 22px;
+      z-index: 50;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border-glass);
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(8px);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      transition: transform 0.15s ease, border-color 0.2s ease;
+    }
+
+    .sound-toggle:hover {
+      transform: translateY(-2px);
+    }
+
+    .sound-toggle.active {
+      border-color: var(--success);
+      color: #6ee7b7;
+    }
+
     /* ========== Modal ประกาศผู้ชนะ ========== */
     .modal-backdrop {
       position: fixed;
@@ -616,13 +648,18 @@
       <div class="modal-subtitle">ขอแสดงความยินดีกับผู้โชคดี</div>
       <div id="modalWinnerName" class="modal-winner-name">-</div>
       <div class="modal-actions">
-        <button id="btnCloseRemove" class="btn btn-success">✅ ตัดชื่อออก & ปิด</button>
-        <button id="btnCloseKeep" class="btn btn-secondary">เก็บชื่อไว้ & ปิด</button>
+        <button id="btnCloseRemove" class="btn btn-success">✅ ตัดชื่อออก &amp; ปิด</button>
+        <button id="btnCloseKeep" class="btn btn-secondary">เก็บชื่อไว้ &amp; ปิด</button>
       </div>
     </div>
   </div>
 
   <canvas id="confettiCanvas"></canvas>
+
+  <button id="btnSoundToggle" class="sound-toggle" type="button">
+    🔇 คลิกเพื่อเปิดเสียง
+  </button>
+
   <div id="toast"></div>
 
   <script>
@@ -676,7 +713,167 @@
     const modalWinnerName = document.getElementById('modalWinnerName');
     const btnCloseRemove = document.getElementById('btnCloseRemove');
     const btnCloseKeep = document.getElementById('btnCloseKeep');
+    const btnSoundToggle = document.getElementById('btnSoundToggle');
     const toastEl = document.getElementById('toast');
+
+    // ========== ระบบเสียง Web Audio API (ไม่ต้องใช้ไฟล์ MP3) ==========
+    const SoundEngine = {
+      ctx: null,
+      enabled: false,
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      toggle() {
+        this.init();
+        this.enabled = !this.enabled;
+        this.updateUI();
+        if (this.enabled) {
+          this.playTick();
+        }
+      },
+
+      unlockIfNeeded() {
+        if (!this.enabled) {
+          this.init();
+          this.enabled = true;
+          this.updateUI();
+        } else if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      },
+
+      updateUI() {
+        btnSoundToggle.classList.toggle('active', this.enabled);
+        btnSoundToggle.textContent = this.enabled ? '🔊 เปิดเสียงแล้ว' : '🔇 คลิกเพื่อเปิดเสียง';
+      },
+
+      // เสียงแก๊กๆ ตอนเข็มปัดผ่านแต่ละช่อง
+      playTick() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(950, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.032);
+
+        gain.gain.setValueAtTime(0.28, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.04);
+      },
+
+      // เสียงประกาศชัยชนะ (Fanfare) + เสียงปรบมือ (Applause)
+      playWinCelebration() {
+        if (!this.enabled || !this.ctx) return;
+        const now = this.ctx.currentTime;
+
+        // 1. เสียงแฟนแฟร์ (C5 - E5 - G5 - C6)
+        const notes = [
+          { freq: 523.25, time: 0.00, dur: 0.16 },
+          { freq: 659.25, time: 0.12, dur: 0.16 },
+          { freq: 783.99, time: 0.24, dur: 0.16 },
+          { freq: 1046.50, time: 0.36, dur: 0.75 }
+        ];
+        notes.forEach(n => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.freq, now + n.time);
+
+          gain.gain.setValueAtTime(0.001, now + n.time);
+          gain.gain.linearRampToValueAtTime(0.25, now + n.time + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.time + n.dur);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now + n.time);
+          osc.stop(now + n.time + n.dur + 0.05);
+        });
+
+        // 2. เสียงปรบมือ (สังเคราะห์จาก Filtered Noise หลายเลเยอร์)
+        const duration = 2.8;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const noiseBuffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = Math.random() * 2 - 1;
+        }
+
+        for (let i = 0; i < 32; i++) {
+          const clapTime = now + 0.15 + Math.random() * 2.1;
+          const src = this.ctx.createBufferSource();
+          src.buffer = noiseBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.value = 900 + Math.random() * 1400;
+          filter.Q.value = 1.4;
+
+          const gain = this.ctx.createGain();
+          const peak = 0.09 + Math.random() * 0.09;
+          gain.gain.setValueAtTime(0.001, clapTime);
+          gain.gain.linearRampToValueAtTime(peak, clapTime + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.001, clapTime + 0.11);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.ctx.destination);
+
+          src.start(clapTime, Math.random() * 0.5, 0.13);
+        }
+      }
+    };
+
+    btnSoundToggle.addEventListener('click', () => SoundEngine.toggle());
+
+    // ตัวจับองศาจริงระหว่างหมุน CSS Transition เพื่อยิงเสียงแก๊กๆ ให้ตรงช่อง
+    let tickRafId = null;
+    let lastTickSlice = -1;
+
+    function getLiveWheelAngle() {
+      const style = window.getComputedStyle(wheelCanvas);
+      const transform = style.transform;
+      if (!transform || transform === 'none') return 0;
+      const match = transform.match(/matrix\(([^)]+)\)/);
+      if (!match) return 0;
+      const vals = match[1].split(',').map(Number);
+      const deg = Math.atan2(vals[1], vals[0]) * (180 / Math.PI);
+      return (deg + 360) % 360;
+    }
+
+    function startTickTracker() {
+      cancelAnimationFrame(tickRafId);
+      lastTickSlice = -1;
+
+      function track() {
+        if (!isSpinning || participants.length === 0) return;
+        const angle = getLiveWheelAngle();
+        const sliceDeg = 360 / participants.length;
+        const currentSlice = Math.floor(angle / sliceDeg);
+
+        if (currentSlice !== lastTickSlice) {
+          if (lastTickSlice !== -1) {
+            SoundEngine.playTick();
+          }
+          lastTickSlice = currentSlice;
+        }
+        tickRafId = requestAnimationFrame(track);
+      }
+      tickRafId = requestAnimationFrame(track);
+    }
 
     function showToast(msg) {
       toastEl.textContent = msg;
@@ -814,6 +1011,7 @@
         lastSpinId = '0';
         isSpinning = false;
         clearTimeout(spinTimeoutId);
+        cancelAnimationFrame(tickRafId);
         setWheelAngle(0, false);
         toggleModal(false, '');
         updateButtons();
@@ -827,14 +1025,16 @@
         toggleModal(false, '');
         updateButtons();
 
-        // สั่งหมุนพร้อมกันทั้งมือถือและโปรเจคเตอร์
+        // สั่งหมุนพร้อมจับจังหวะเสียงแก๊กๆ ทั้งมือถือและโปรเจคเตอร์
         requestAnimationFrame(() => {
           setWheelAngle(st.targetAngle, true);
+          startTickTracker();
         });
 
         clearTimeout(spinTimeoutId);
         spinTimeoutId = setTimeout(async () => {
           isSpinning = false;
+          cancelAnimationFrame(tickRafId);
           updateButtons();
           // โหมดควบคุมเป็นคนสั่งเปิด Modal เพื่อให้เด้งพร้อมกันทั้ง 2 จอ
           if (!isProjector) {
@@ -885,6 +1085,7 @@
         if (!currentlyShown) {
           winnerModal.classList.add('show');
           startConfetti();
+          SoundEngine.playWinCelebration();
         }
       } else {
         if (currentlyShown) {
@@ -912,6 +1113,7 @@
     // ========== Event Listeners (โหมดควบคุม) ==========
     btnSpin.addEventListener('click', async () => {
       if (isSpinning || participants.length === 0) return;
+      SoundEngine.unlockIfNeeded();
       btnSpin.disabled = true;
       btnSpin.textContent = '⏳ กำลังส่งคำสั่งหมุน...';
       try {
